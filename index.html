@@ -7,6 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cuadre">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
 <meta name="robots" content="noindex">
 <title>Cuadre · Presupuesto mensual</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="1" y2="1"%3E%3Cstop offset="0" stop-color="%23e8c97a"/%3E%3Cstop offset="1" stop-color="%237a6330"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x="6" y="6" width="52" height="52" rx="12" fill="%231a1916" stroke="url%28%23g%29" stroke-width="3"/%3E%3Crect x="15" y="27" width="26" height="5" rx="2.5" fill="%23e8c97a"/%3E%3Crect x="15" y="39" width="26" height="5" rx="2.5" fill="%23c9a84c"/%3E%3Ccircle cx="50" cy="14" r="11" fill="url%28%23g%29" stroke="%230f0e0c" stroke-width="2.5"/%3E%3Cpath d="M54.93 10.09A5.2 5.2 0 1 0 54.93 17.91" fill="none" stroke="%231a1916" stroke-width="2.2" stroke-linecap="round"/%3E%3Cline x1="44.48" y1="12.54" x2="52.8" y2="12.54" stroke="%231a1916" stroke-width="2.2" stroke-linecap="round"/%3E%3Cline x1="44.48" y1="15.46" x2="52.8" y2="15.46" stroke="%231a1916" stroke-width="2.2" stroke-linecap="round"/%3E%3C/svg%3E">
@@ -931,8 +933,9 @@ var Sync = (function(){
   const editing=()=>{ const a=document.activeElement; return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!a.closest('.modal-overlay'); };
   function refreshUI(force){
     // No interrumpir mientras escribes: se aplica al terminar (y tras el autoguardado)
-    if(!force && (editing() || Date.now()-lastInput<2500)){ pendingRefresh=true; setTimeout(()=>{ if(pendingRefresh) refreshUI(); },1500); return; }
+    if(!force && Date.now()-lastInput<2500){ pendingRefresh=true; setTimeout(()=>{ if(pendingRefresh) refreshUI(); },1500); return; }
     pendingRefresh=false;
+    if(editing()) document.activeElement.blur();   // campo enfocado pero sin escribir: se repinta igual
     try{
       cancelPendingSaves();
       if(typeof migrateOpeningBalances==='function') migrateOpeningBalances();
@@ -1555,7 +1558,7 @@ function addIncomeRow(){
 function removeSimpleRow(btn){
   const r=btn.closest('.simple-row');
   r.style.cssText='transition:all 0.18s;opacity:0;transform:translateX(8px)';
-  setTimeout(()=>{r.remove();updateTotals();},180);
+  setTimeout(()=>{r.remove();updateTotals();saveData(true);},180);
 }
 
 // ── Categories ────────────────────────────────────────────────────────────────
@@ -1619,7 +1622,7 @@ function addEntry(btn){
 function deleteEntry(btn){
   const r=btn.closest('.entry-row'), block=r.closest('.category-block');
   r.style.cssText='transition:all 0.18s;opacity:0;transform:translateX(8px)';
-  setTimeout(()=>{r.remove();recalcCat(block);updateTotals();},180);
+  setTimeout(()=>{r.remove();recalcCat(block);updateTotals();saveData(true);},180);
 }
 function deleteCat(evt,btn){
   evt.stopPropagation();
@@ -1627,7 +1630,7 @@ function deleteCat(evt,btn){
   const name=block.querySelector('.cat-name-input').value||'sin nombre';
   if(!confirm(`\xbfEliminar la categor\xeda "${name}"?`)) return;
   block.style.cssText='transition:all 0.2s;opacity:0';
-  setTimeout(()=>{block.remove();updateTotals();refreshCategorySelect();},200);
+  setTimeout(()=>{block.remove();updateTotals();refreshCategorySelect();saveData(true);},200);
 }
 function toggleCat(header){
   header.closest('.category-block').querySelector('.cat-entries').classList.toggle('open');
