@@ -1,0 +1,51 @@
+# Mantiene activo el proyecto gratuito de Supabase (se pausa tras 7 días sin uso).
+# Cada 3 días hace una consulta mínima a la base de datos (solo pide la hora).
+# No lee ni escribe tus datos. La URL y la clave son las públicas que ya
+# lleva index.html.
+name: Mantener Supabase activo
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *"   # cada 3 días, a las 6:17 UTC
+  workflow_dispatch:          # botón "Run workflow" para probarlo a mano
+
+permissions:
+  contents: write             # solo para el aviso de actividad de abajo
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consulta a Supabase
+        env:
+          SUPABASE_URL: https://eholzfmumcbtnugcueui.supabase.co
+          SUPABASE_KEY: sb_publishable_NFB0-BL50kKjSImiv5Mphg_UiZFqwPZ
+        run: |
+          for intento in 1 2 3; do
+            codigo=$(curl -s -o respuesta.txt -w "%{http_code}" -X POST \
+              "$SUPABASE_URL/rest/v1/rpc/cuadre_ping" \
+              -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}')
+            echo "Intento $intento: HTTP $codigo $(cat respuesta.txt)"
+            if [ "$codigo" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::Supabase no ha respondido bien. ¿Está pausado el proyecto?"
+          exit 1
+
+      # GitHub desactiva las tareas programadas si el repositorio pasa 60 días
+      # sin cambios. Si llevas más de 45 días sin subir nada, esto guarda una
+      # fecha en el archivo .github/ultima-actividad para que siga funcionando.
+      - uses: actions/checkout@v4
+      - name: Aviso de actividad (solo si hace falta)
+        run: |
+          ultimo=$(git log -1 --format=%ct)
+          dias=$(( ( $(date +%s) - ultimo ) / 86400 ))
+          echo "Días desde el último cambio en el repositorio: $dias"
+          if [ "$dias" -ge 45 ]; then
+            date -u +"%Y-%m-%d %H:%M UTC" > .github/ultima-actividad
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/ultima-actividad
+            git commit -m "Mantener activas las tareas programadas"
+            git push
+          fi
